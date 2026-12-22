@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ordeño - Gran Poder de Dios</title>
+<meta name="theme-color" content="#1b2433">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Ordeño">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{--bg:#eef3e1;--card:#fff;--ink:#1c2a21;--muted:#5b6a5f;--line:#cfdabd;--ok:#2f5d3f;--warn:#b3332a;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Roboto,Arial,sans-serif}
+header{background:#1b2433;color:#fff;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px}
+header div{max-width:760px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:10px}
+header a{color:#fff;font-weight:700}
+h1{font-size:1.15rem;margin:0}
+main{max-width:760px;margin:0 auto;padding:14px 14px 40px;display:flex;flex-direction:column;gap:14px}
+section{background:var(--card);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px}
+h2{font-size:1.05rem;margin:0}
+.total{font-size:3rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.estado{font-weight:700;color:var(--warn)}.estado.ok{color:var(--ok)}
+input,textarea{font:inherit;width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;color:var(--ink)}
+button{font:700 1rem system-ui,sans-serif;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;min-height:48px;padding:0 14px;cursor:pointer}
+button.p{background:var(--ok);border-color:var(--ok);color:#fff}
+.fila{display:flex;gap:8px;flex-wrap:wrap}.fila>*{flex:1}
+.vacas{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:8px}
+.vacas button{min-height:56px;font-size:1.2rem;padding:0 4px;overflow-wrap:anywhere}
+.vacas button[aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:#fff}
+.nota{color:var(--muted);margin:0;font-size:.9rem}
+.dia{border-top:1px solid var(--line);padding-top:8px}
+summary{cursor:pointer;font-weight:700;min-height:40px}
+</style>
+</head>
+<body>
+<header><div><h1>Ordeño de la mañana</h1></div></header>
+<main>
+<section>
+  <label for="fecha">Fecha</label><input type="date" id="fecha">
+  <div class="total" id="total"></div>
+  <div class="estado" id="estado" role="status"></div>
+</section>
+<section id="secMarcar">
+  <h2>Toca cada vaca que llegó</h2>
+  <div class="fila"><input id="num" placeholder="O escribe el número" autocomplete="off"><button class="p" id="marcar" style="flex:0 0 auto">Llegó</button></div>
+  <p class="nota" id="msg" role="status"></p>
+  <div class="vacas" id="vacas"></div>
+  <button id="compartir">Enviar las que faltan</button>
+</section>
+<section>
+  <details id="grupo"><summary>Vacas del potrero de atrás (<span id="n">0</span>)</summary>
+    <p class="nota">Escribe los números separados por espacios o comas. Se guarda la lista tal como quede.</p>
+    <textarea id="lista" rows="6"></textarea>
+    <div class="fila"><button class="p" id="guardarLista">Guardar lista</button><button id="traer">Traer vacas de la app</button></div>
+    <p class="nota" id="msgLista" role="status"></p>
+  </details>
+</section>
+<section><h2>Días anteriores</h2><div id="historial"></div></section>
+<section>
+  <h2>Respaldo del ordeño</h2>
+  <p class="nota">Guarda un respaldo de vez en cuando.</p>
+  <div class="fila"><button id="exportar">Guardar respaldo</button><button id="importar">Cargar respaldo</button></div>
+  <input type="file" id="archivo" accept=".json" hidden>
+</section>
+</main>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)},CLAVE='ordeno-gran-poder';
+  var datos={grupo:[],dias:{}};
+  try{var g=JSON.parse(localStorage.getItem(CLAVE));if(g&&Array.isArray(g.grupo)&&g.dias)datos=g}catch(e){}
+  function guardar(){try{localStorage.setItem(CLAVE,JSON.stringify(datos))}catch(e){$('estado').textContent='No se pudo guardar en este teléfono.'}}
+  function hoy(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+  function bonita(s){var p=s.split('-');return new Date(p[0],p[1]-1,p[2]).toLocaleDateString('es',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}
+  function separar(t){var v={};return t.split(/[\s,;]+/).filter(function(x){var k=x.toLowerCase();if(!x||v[k])return false;v[k]=1;return true}).sort(function(a,b){return a.localeCompare(b,'es',{numeric:true})})}
+  /* Un día ya anotado conserva la lista que había ese día; hoy usa la lista actual. */
+  function dia(f){var d=datos.dias[f]||{esperadas:datos.grupo,llegaron:[]};var esp=f===hoy()?datos.grupo:d.esperadas;return {esperadas:esp,llegaron:d.llegaron.filter(function(x){return esp.indexOf(x)>=0})}}
+  function faltan(d){return d.esperadas.filter(function(x){return d.llegaron.indexOf(x)<0})}
+  function marcar(n,poner){
+    var f=$('fecha').value,d=dia(f);
+    var ll=d.llegaron.filter(function(x){return x!==n});if(poner)ll.push(n);
+    datos.dias[f]={esperadas:d.esperadas.slice(),llegaron:ll};guardar();pintar();
+  }
+  function pintar(){
+    var f=$('fecha').value,d=dia(f),fal=faltan(d),t=d.esperadas.length;
+    $('total').textContent=d.llegaron.length+' de '+t;
+    $('estado').textContent=!t?'Primero guarda la lista de vacas, abajo.':!fal.length?'Llegaron completas':'Faltan '+fal.length;
+    $('estado').className='estado'+(t&&!fal.length?' ok':'');
+    $('secMarcar').hidden=!t;$('n').textContent=datos.grupo.length;
+    var box=$('vacas');box.textContent='';
+    d.esperadas.forEach(function(n){
+      var b=document.createElement('button');b.type='button';b.textContent=n;
+      var si=d.llegaron.indexOf(n)>=0;b.setAttribute('aria-pressed',si);b.onclick=function(){marcar(n,!si)};box.appendChild(b);
+    });
+    var h=$('historial');h.textContent='';
+    Object.keys(datos.dias).sort().reverse().slice(0,30).forEach(function(k){
+      var x=dia(k),m=faltan(x),p=document.createElement('p');p.className='dia';
+      p.textContent=bonita(k)+': '+x.llegaron.length+' de '+x.esperadas.length+(m.length?'. Faltaron: '+m.join(', '):'. Completas');h.appendChild(p);
+    });
+    if(!h.firstChild)h.textContent='Todavía no hay conteos.';
+  }
+  function porNumero(){
+    var v=$('num').value.trim().toLowerCase();if(!v)return;
+    var n=dia($('fecha').value).esperadas.filter(function(x){return x.toLowerCase()===v})[0];
+    $('msg').textContent=n?'Marcada la '+n+'.':'La '+v+' no está en la lista.';
+    if(n){marcar(n,true);$('num').value=''}$('num').focus();
+  }
+  $('marcar').onclick=porNumero;
+  $('num').onkeydown=function(e){if(e.key==='Enter')porNumero()};
+  $('fecha').value=hoy();$('fecha').max=hoy();
+  $('fecha').onchange=function(){if(!this.value||this.value>hoy())this.value=hoy();pintar()};
+  $('guardarLista').onclick=function(){
+    datos.grupo=separar($('lista').value);guardar();$('lista').value=datos.grupo.join(' ');
+    $('msgLista').textContent='Lista guardada: '+datos.grupo.length+' vacas.';pintar();
+  };
+  /* Solo lee la app: nunca cambia sus datos. */
+  $('traer').onclick=function(){
+    var m=$('msgLista');function no(){m.textContent='No encontré vacas en la app en este teléfono. Escribe los números a mano.'}
+    var r=indexedDB.open('control-del-hato');
+    r.onupgradeneeded=function(){r.transaction.abort()};
+    r.onerror=no;
+    r.onsuccess=function(){
+      var db=r.result;db.onversionchange=function(){db.close()};
+      if(!db.objectStoreNames.contains('animales')){db.close();no();return}
+      var q=db.transaction('animales').objectStore('animales').getAll();
+      q.onerror=function(){db.close();no()};
+      q.onsuccess=function(){
+        db.close();
+        var nums=q.result.filter(function(a){return !a.baja&&['vaca','lechera','hembra'].indexOf(a.tipo)>=0&&a.etapa!=='mauta'&&a.etapa!=='novilla'&&a.numero}).map(function(a){return String(a.numero).trim().replace(/\s+/g,'-')});
+        if(!nums.length){no();return}
+        $('lista').value=separar($('lista').value+' '+nums.join(' ')).join(' ');
+        m.textContent='Traje las vacas de la app. Borra las que no son del potrero de atrás y toca Guardar lista.';
+      };
+    };
+  };
+  $('compartir').onclick=function(){
+    var f=$('fecha').value,d=dia(f),m=faltan(d);
+    var t='Ordeño '+bonita(f)+': llegaron '+d.llegaron.length+' de '+d.esperadas.length+(m.length?'. Faltan: '+m.join(', '):'. Completas');
+    if(navigator.share)navigator.share({text:t}).catch(function(){});
+    else location.href='https://wa.me/?text='+encodeURIComponent(t);
+  };
+  $('exportar').onclick=function(){
+    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(datos)],{type:'application/json'}));
+    a.download='ordeno-'+hoy()+'.json';document.body.appendChild(a);a.click();a.remove();
+  };
+  $('importar').onclick=function(){$('archivo').click()};
+  $('archivo').onchange=function(){
+    var f=this.files[0];if(!f)return;var fr=new FileReader();
+    fr.onload=function(){
+      try{
+        var x=JSON.parse(fr.result);if(!Array.isArray(x.grupo)||!x.dias)throw 0;
+        Object.keys(x.dias).forEach(function(k){var v=x.dias[k];if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&v&&Array.isArray(v.esperadas)&&Array.isArray(v.llegaron))datos.dias[k]=v});
+        datos.grupo=separar(x.grupo.join(' '));guardar();$('lista').value=datos.grupo.join(' ');pintar();alert('Respaldo cargado.');
+      }catch(e){alert('Ese archivo no es un respaldo del ordeño.')}
+    };
+    fr.readAsText(f);this.value='';
+  };
+  $('lista').value=datos.grupo.join(' ');$('grupo').open=!datos.grupo.length;pintar();
+  if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(function(){});
+})();
+</script>
+</body>
+</html>
