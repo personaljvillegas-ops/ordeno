@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ordeño - Gran Poder de Dios</title>
 <meta name="theme-color" content="#1b2433">
-<link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Ordeño">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
@@ -14,134 +14,302 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Roboto,Arial,sans-serif}
 header{background:#1b2433;color:#fff;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px}
-header div{max-width:760px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:10px}
-header a{color:#fff;font-weight:700}
-h1{font-size:1.15rem;margin:0}
+h1{font-size:1.15rem;margin:0 auto;max-width:760px}
 main{max-width:760px;margin:0 auto;padding:14px 14px 40px;display:flex;flex-direction:column;gap:14px}
 section{background:var(--card);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px}
 h2{font-size:1.05rem;margin:0}
+label{font-weight:700;font-size:.9rem;display:flex;flex-direction:column;gap:4px}
 .total{font-size:3rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 .estado{font-weight:700;color:var(--warn)}.estado.ok{color:var(--ok)}
-input,textarea{font:inherit;width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;color:var(--ink)}
-button{font:700 1rem system-ui,sans-serif;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;min-height:48px;padding:0 14px;cursor:pointer}
+input,textarea,select{font:inherit;width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;color:var(--ink);min-height:48px}
+button{font:700 1rem system-ui,sans-serif;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;min-height:48px;padding:8px 14px;cursor:pointer}
 button.p{background:var(--ok);border-color:var(--ok);color:#fff}
-.fila{display:flex;gap:8px;flex-wrap:wrap}.fila>*{flex:1}
-.vacas{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:8px}
-.vacas button{min-height:56px;font-size:1.2rem;padding:0 4px;overflow-wrap:anywhere}
+button.x{color:var(--warn)}
+.fila{display:flex;gap:8px;flex-wrap:wrap}.fila>*{flex:1;min-width:130px}
+.vacas{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px}
+.vacas button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px;font-size:1.15rem;overflow-wrap:anywhere}
+.vacas img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
+.vacas small{font-size:.72rem;font-weight:600}
 .vacas button[aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:#fff}
+.item{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px}
+button.ficha{display:flex;gap:10px;align-items:center;text-align:left;font-weight:400;width:100%}
+.ficha img,.ficha i{width:56px;height:56px;border-radius:10px;object-fit:cover;background:var(--bg);flex:none}
+.ficha span{min-width:0;overflow-wrap:anywhere}.ficha b{display:block}
 .nota{color:var(--muted);margin:0;font-size:.9rem}
-.dia{border-top:1px solid var(--line);padding-top:8px}
 summary{cursor:pointer;font-weight:700;min-height:40px}
+dialog{border:0;border-radius:18px;padding:16px;width:min(94vw,520px);max-height:92vh;color:var(--ink)}
+dialog::backdrop{background:rgba(10,20,14,.55)}
+dialog form{display:flex;flex-direction:column;gap:10px}
+#prev{width:100%;max-height:260px;object-fit:contain;border-radius:12px;background:var(--bg)}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
-<header><div><h1>Ordeño de la mañana</h1></div></header>
+<header><h1>Ordeño · Gran Poder de Dios</h1></header>
 <main>
 <section>
-  <label for="fecha">Fecha</label><input type="date" id="fecha">
+  <label>Fecha<input type="date" id="fecha"></label>
+  <label>¿Quién anota?<input id="anoto" list="personas" autocomplete="off" placeholder="Nombre"></label><datalist id="personas"></datalist>
   <div class="total" id="total"></div>
   <div class="estado" id="estado" role="status"></div>
+  <label>Litros sacados ese día (total)<input id="litros" inputmode="decimal" placeholder="Ejemplo: 245,5"></label>
+  <p class="nota" id="msgDia" role="status"></p>
 </section>
+<section id="secRepetidas" hidden><h2>Faltan seguido</h2><div id="repetidas"></div></section>
 <section id="secMarcar">
   <h2>Toca cada vaca que llegó</h2>
-  <div class="fila"><input id="num" placeholder="O escribe el número" autocomplete="off"><button class="p" id="marcar" style="flex:0 0 auto">Llegó</button></div>
+  <div class="fila"><input id="num" placeholder="O escribe el número" autocomplete="off"><button class="p" id="marcar">Llegó</button></div>
   <p class="nota" id="msg" role="status"></p>
   <div class="vacas" id="vacas"></div>
-  <button id="compartir">Enviar las que faltan</button>
+</section>
+<section id="secFaltan" hidden>
+  <h2>Las que faltan</h2>
+  <div id="faltan"></div>
+  <button id="compartir">Enviar resumen</button>
 </section>
 <section>
-  <details id="grupo"><summary>Vacas del potrero de atrás (<span id="n">0</span>)</summary>
-    <p class="nota">Escribe los números separados por espacios o comas. Se guarda la lista tal como quede.</p>
-    <textarea id="lista" rows="6"></textarea>
-    <div class="fila"><button class="p" id="guardarLista">Guardar lista</button><button id="traer">Traer vacas de la app</button></div>
-    <p class="nota" id="msgLista" role="status"></p>
+  <h2>Mis vacas de ordeño (<span id="n">0</span>)</h2>
+  <button class="p" id="nueva">Agregar vaca</button>
+  <details id="varias"><summary>Agregar varios números de una vez</summary>
+    <textarea id="lista" rows="3" placeholder="1 2 3 4 5"></textarea>
+    <button id="agregarVarias">Agregar estos números</button>
+    <button id="traer">Traer vacas de la app grande</button>
+  </details>
+  <p class="nota" id="msgLista" role="status"></p>
+  <details id="verFichas"><summary>Ver y editar fichas</summary>
+    <input id="buscar" type="search" placeholder="Buscar por número, nombre, color o señas">
+    <div id="fichas"></div>
   </details>
 </section>
 <section><h2>Días anteriores</h2><div id="historial"></div></section>
 <section>
-  <h2>Respaldo del ordeño</h2>
-  <p class="nota">Guarda un respaldo de vez en cuando.</p>
+  <h2>Respaldo</h2>
+  <p class="nota">Incluye vacas, fotos y conteos. Guárdalo de vez en cuando.</p>
   <div class="fila"><button id="exportar">Guardar respaldo</button><button id="importar">Cargar respaldo</button></div>
   <input type="file" id="archivo" accept=".json" hidden>
 </section>
 </main>
+<dialog id="dlg"><form method="dialog" id="form">
+  <h2 id="dlgT"></h2>
+  <img id="prev" alt="Foto de la vaca" hidden>
+  <div class="fila"><button type="button" id="bCam">Tomar foto</button><button type="button" id="bGal">Elegir de la galería</button></div>
+  <button type="button" class="x" id="bSinFoto">Quitar foto</button>
+  <input type="file" id="fCam" accept="image/*" capture="environment" hidden><input type="file" id="fGal" accept="image/*" hidden>
+  <label>Número o arete<input id="vNum" autocomplete="off"></label>
+  <label>Nombre (opcional)<input id="vNom"></label>
+  <label>Color<input id="vColor" placeholder="Negra, pinta, baya…"></label>
+  <label>Señas para reconocerla<textarea id="vSenas" rows="3" placeholder="Mancha en la frente, cacho partido, hierro…"></textarea></label>
+  <p class="estado" id="vMsg" role="status"></p>
+  <button type="button" class="p" id="vGuardar">Guardar</button>
+  <button type="button" class="x" id="vQuitar">Quitar de la lista de ordeño</button>
+  <button type="button" id="vCerrar">Cerrar</button>
+</form></dialog>
 <script>
 (function(){
-  var $=function(i){return document.getElementById(i)},CLAVE='ordeno-gran-poder';
-  var datos={grupo:[],dias:{}};
-  try{var g=JSON.parse(localStorage.getItem(CLAVE));if(g&&Array.isArray(g.grupo)&&g.dias)datos=g}catch(e){}
-  function guardar(){try{localStorage.setItem(CLAVE,JSON.stringify(datos))}catch(e){$('estado').textContent='No se pudo guardar en este teléfono.'}}
+  var $=function(i){return document.getElementById(i)},CLAVE='ordeno-gran-poder',FOTO='ordeno-foto-';
+  var MOTIVOS=['Coja','Enferma','Parida','Perdida','Otra'];
+  var datos={grupo:[],dias:{},vacas:{},quien:''};
+  try{var g=JSON.parse(localStorage.getItem(CLAVE));if(g&&Array.isArray(g.grupo)&&g.dias){datos=g;datos.vacas=g.vacas||{}}}catch(e){}
+  function guardar(){try{localStorage.setItem(CLAVE,JSON.stringify(datos));return true}catch(e){alert('No se pudo guardar. El teléfono no tiene espacio para esta página.');return false}}
+  function foto(n){try{return localStorage.getItem(FOTO+n)||''}catch(e){return ''}}
+  function el(t,txt,c){var e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e}
   function hoy(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
   function bonita(s){var p=s.split('-');return new Date(p[0],p[1]-1,p[2]).toLocaleDateString('es',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}
-  function separar(t){var v={};return t.split(/[\s,;]+/).filter(function(x){var k=x.toLowerCase();if(!x||v[k])return false;v[k]=1;return true}).sort(function(a,b){return a.localeCompare(b,'es',{numeric:true})})}
-  /* Un día ya anotado conserva la lista que había ese día; hoy usa la lista actual. */
-  function dia(f){var d=datos.dias[f]||{esperadas:datos.grupo,llegaron:[]};var esp=f===hoy()?datos.grupo:d.esperadas;return {esperadas:esp,llegaron:d.llegaron.filter(function(x){return esp.indexOf(x)>=0})}}
-  function faltan(d){return d.esperadas.filter(function(x){return d.llegaron.indexOf(x)<0})}
-  function marcar(n,poner){
-    var f=$('fecha').value,d=dia(f);
-    var ll=d.llegaron.filter(function(x){return x!==n});if(poner)ll.push(n);
-    datos.dias[f]={esperadas:d.esperadas.slice(),llegaron:ll};guardar();pintar();
+  function orden(a){return a.sort(function(x,y){return x.localeCompare(y,'es',{numeric:true})})}
+  function limpio(x){return String(x).trim().replace(/\s+/g,'-')}
+  function unir(a){var v={};return orden(a.filter(function(x){var k=x.toLowerCase();if(!x||v[k])return false;v[k]=1;return true}))}
+  function nombre(n){var v=datos.vacas[n];return n+(v&&v.nombre?' · '+v.nombre:'')}
+  /* Un día anotado conserva la lista de ese día; hoy usa la lista actual. */
+  function dia(f){
+    var d=datos.dias[f]||{},esp=f===hoy()||!d.esperadas?datos.grupo:d.esperadas;
+    return {esperadas:esp,llegaron:(d.llegaron||[]).filter(function(x){return esp.indexOf(x)>=0}),notas:d.notas||{},litros:d.litros,anoto:d.anoto||''};
   }
-  function pintar(){
-    var f=$('fecha').value,d=dia(f),fal=faltan(d),t=d.esperadas.length;
-    $('total').textContent=d.llegaron.length+' de '+t;
-    $('estado').textContent=!t?'Primero guarda la lista de vacas, abajo.':!fal.length?'Llegaron completas':'Faltan '+fal.length;
-    $('estado').className='estado'+(t&&!fal.length?' ok':'');
-    $('secMarcar').hidden=!t;$('n').textContent=datos.grupo.length;
-    var box=$('vacas');box.textContent='';
-    d.esperadas.forEach(function(n){
-      var b=document.createElement('button');b.type='button';b.textContent=n;
-      var si=d.llegaron.indexOf(n)>=0;b.setAttribute('aria-pressed',si);b.onclick=function(){marcar(n,!si)};box.appendChild(b);
+  function faltan(d){return d.esperadas.filter(function(x){return d.llegaron.indexOf(x)<0})}
+  function cambiar(fn){
+    var f=$('fecha').value,d=dia(f);d.esperadas=d.esperadas.slice();d.anoto=$('anoto').value.trim()||d.anoto;
+    fn(d);datos.dias[f]=d;guardar();
+  }
+  function marcar(n,poner){cambiar(function(d){d.llegaron=d.llegaron.filter(function(x){return x!==n});if(poner){d.llegaron.push(n);delete d.notas[n]}});pintar()}
+  function motivoTxt(nt){return nt?[nt.motivo,nt.texto].filter(Boolean).join(': '):''}
+  function lts(x){return x==null?'':Number(x).toLocaleString('es',{maximumFractionDigits:1})+' L'}
+
+  function pintarFaltan(d){
+    var box=$('faltan');box.textContent='';var f=faltan(d);
+    /* Se muestra cuando ya se empezó a contar. */
+    $('secFaltan').hidden=!d.llegaron.length;
+    if(!f.length)box.appendChild(el('p','Llegaron completas.','nota'));
+    f.forEach(function(n){
+      var w=el('div',null,'item');w.appendChild(el('b',nombre(n)));
+      var fila=el('div',null,'fila'),s=el('select'),t=el('input'),a=d.notas[n]||{};
+      s.setAttribute('aria-label','Motivo de la vaca '+n);t.setAttribute('aria-label','Nota de la vaca '+n);
+      [''].concat(MOTIVOS).forEach(function(m){var o=el('option',m||'¿Por qué falta?');o.value=m;s.appendChild(o)});
+      s.value=a.motivo||'';t.value=a.texto||'';t.placeholder='Nota';
+      s.onchange=t.oninput=function(){cambiar(function(x){x.notas[n]={motivo:s.value,texto:t.value}});pintarHistorial()};
+      fila.appendChild(s);fila.appendChild(t);w.appendChild(fila);box.appendChild(w);
     });
+  }
+  /* Faltas en los últimos 7 conteos anteriores a hoy. */
+  function pintarRepetidas(){
+    var dd=Object.keys(datos.dias).filter(function(k){return k<hoy()&&(datos.dias[k].llegaron||[]).length}).sort().reverse().slice(0,7),c={};
+    dd.forEach(function(k){faltan(dia(k)).forEach(function(n){if(datos.grupo.indexOf(n)>=0)c[n]=(c[n]||0)+1})});
+    var box=$('repetidas');box.textContent='';
+    Object.keys(c).filter(function(n){return c[n]>=2}).sort(function(a,b){return c[b]-c[a]}).forEach(function(n){
+      box.appendChild(fichaBoton(n,'Faltó '+c[n]+' de los últimos '+dd.length+' conteos'));
+    });
+    $('secRepetidas').hidden=!box.firstChild;
+  }
+  function fichaBoton(n,extra){
+    var v=datos.vacas[n]||{},b=el('button',null,'ficha');b.type='button';
+    var src=foto(n),im=el(src?'img':'i');if(src){im.src=src;im.alt=''}b.appendChild(im);
+    var s=el('span');s.appendChild(el('b',nombre(n)));s.appendChild(el('span',extra||[v.color,v.senas].filter(Boolean).join(' · ')||'Sin datos todavía'));
+    b.appendChild(s);b.onclick=function(){abrir(n)};return b;
+  }
+  function pintarFichas(){
+    var q=$('buscar').value.trim().toLowerCase(),box=$('fichas');box.textContent='';
+    datos.grupo.forEach(function(n){
+      var v=datos.vacas[n]||{};
+      if(!q||[n,v.nombre,v.color,v.senas].join(' ').toLowerCase().indexOf(q)>=0)box.appendChild(fichaBoton(n));
+    });
+  }
+  function pintarHistorial(){
     var h=$('historial');h.textContent='';
     Object.keys(datos.dias).sort().reverse().slice(0,30).forEach(function(k){
-      var x=dia(k),m=faltan(x),p=document.createElement('p');p.className='dia';
-      p.textContent=bonita(k)+': '+x.llegaron.length+' de '+x.esperadas.length+(m.length?'. Faltaron: '+m.join(', '):'. Completas');h.appendChild(p);
+      var x=dia(k),m=faltan(x),p=el('div',null,'item');
+      p.appendChild(el('b',bonita(k)));
+      var r=x.llegaron.length?x.llegaron.length+' de '+x.esperadas.length:'Sin conteo';
+      p.appendChild(el('span',[r,lts(x.litros),x.anoto?'Anotó '+x.anoto:''].filter(Boolean).join(' · ')));
+      if(x.llegaron.length&&m.length)p.appendChild(el('span','Faltaron: '+m.map(function(n){var t=motivoTxt(x.notas[n]);return n+(t?' ('+t+')':'')}).join(', ')));
+      h.appendChild(p);
     });
     if(!h.firstChild)h.textContent='Todavía no hay conteos.';
   }
+  function pintar(){
+    var d=dia($('fecha').value),t=d.esperadas.length,f=faltan(d);
+    $('total').textContent=d.llegaron.length+' de '+t;
+    $('estado').textContent=!t?'Primero agrega tus vacas, abajo.':!f.length?'Llegaron completas':'Faltan '+f.length;
+    $('estado').className='estado'+(t&&!f.length?' ok':'');
+    $('secMarcar').hidden=!t;$('n').textContent=datos.grupo.length;
+    var box=$('vacas');box.textContent='';
+    d.esperadas.forEach(function(n){
+      var b=el('button'),si=d.llegaron.indexOf(n)>=0,src=foto(n);b.type='button';
+      if(src){var im=el('img');im.src=src;im.alt='';b.appendChild(im)}
+      b.appendChild(el('span',n));
+      if(datos.vacas[n]&&datos.vacas[n].nombre)b.appendChild(el('small',datos.vacas[n].nombre));
+      b.setAttribute('aria-pressed',si);b.onclick=function(){marcar(n,!si)};box.appendChild(b);
+    });
+    var p={};Object.keys(datos.dias).forEach(function(k){if(datos.dias[k].anoto)p[datos.dias[k].anoto]=1});
+    $('personas').textContent='';Object.keys(p).forEach(function(n){var o=el('option');o.value=n;$('personas').appendChild(o)});
+    pintarFaltan(d);pintarRepetidas();pintarFichas();pintarHistorial();
+  }
+  function cargarDia(){
+    var d=dia($('fecha').value);$('msgDia').textContent='';
+    $('litros').value=d.litros==null?'':String(d.litros).replace('.',',');
+    $('anoto').value=d.anoto||datos.quien||'';pintar();
+  }
+
+  /* ---- Ficha de la vaca ---- */
+  var editando=null,fotoNueva='';
+  function verFoto(){$('prev').hidden=$('bSinFoto').hidden=!fotoNueva;if(fotoNueva)$('prev').src=fotoNueva}
+  function abrir(n){
+    editando=n;var v=datos.vacas[n]||{};
+    $('dlgT').textContent=n?'Vaca '+n:'Agregar vaca';
+    $('vNum').value=n||'';$('vNum').readOnly=!!n;$('vNom').value=v.nombre||'';$('vColor').value=v.color||'';$('vSenas').value=v.senas||'';
+    fotoNueva=n?foto(n):'';verFoto();$('vMsg').textContent='';$('vQuitar').hidden=!n;$('dlg').showModal();
+  }
+  function reducir(input){
+    var file=input.files[0];if(!file)return;
+    var url=URL.createObjectURL(file),im=new Image();
+    im.onload=function(){
+      var s=Math.min(1,360/Math.max(im.width,im.height)),c=document.createElement('canvas');
+      c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+      fotoNueva=c.toDataURL('image/jpeg',0.7);URL.revokeObjectURL(url);verFoto();
+    };
+    im.onerror=function(){$('vMsg').textContent='No se pudo leer esa foto.'};
+    im.src=url;input.value='';
+  }
+  $('bCam').onclick=function(){$('fCam').click()};$('bGal').onclick=function(){$('fGal').click()};
+  $('fCam').onchange=$('fGal').onchange=function(){reducir(this)};
+  $('bSinFoto').onclick=function(){fotoNueva='';verFoto()};
+  $('nueva').onclick=function(){abrir(null)};
+  $('form').onsubmit=function(e){e.preventDefault()};
+  $('vCerrar').onclick=function(){$('dlg').close()};
+  $('vGuardar').onclick=function(){
+    var n=editando||limpio($('vNum').value);
+    if(!n){$('vMsg').textContent='Escribe el número o arete.';return}
+    if(!editando&&datos.grupo.some(function(x){return x.toLowerCase()===n.toLowerCase()})){$('vMsg').textContent='Ya hay una vaca con ese número.';return}
+    try{if(fotoNueva)localStorage.setItem(FOTO+n,fotoNueva);else localStorage.removeItem(FOTO+n)}catch(e){$('vMsg').textContent='No hay espacio para la foto. Guarda la vaca sin foto.';return}
+    datos.vacas[n]={nombre:$('vNom').value.trim(),color:$('vColor').value.trim(),senas:$('vSenas').value.trim()};
+    datos.grupo=unir(datos.grupo.concat(n));
+    if(guardar()){$('dlg').close();pintar()}
+  };
+  $('vQuitar').onclick=function(){
+    if(!confirm('¿Quitar la vaca '+editando+' del ordeño? Los días anteriores se conservan.'))return;
+    datos.grupo=datos.grupo.filter(function(x){return x!==editando});guardar();$('dlg').close();pintar();
+  };
+
+  function agregar(nums){
+    var antes=datos.grupo.length;datos.grupo=unir(datos.grupo.concat(nums));guardar();
+    $('msgLista').textContent='Agregadas: '+(datos.grupo.length-antes)+'. En total: '+datos.grupo.length+'.';pintar();
+  }
+  $('agregarVarias').onclick=function(){agregar($('lista').value.split(/[\s,;]+/));$('lista').value=''};
+  /* Solo lee la app grande: nunca cambia sus datos. */
+  $('traer').onclick=function(){
+    function no(){$('msgLista').textContent='No encontré vacas en la app grande en este teléfono.'}
+    var r=indexedDB.open('control-del-hato');
+    r.onupgradeneeded=function(){r.transaction.abort()};r.onerror=no;
+    r.onsuccess=function(){
+      var db=r.result;
+      if(!db.objectStoreNames.contains('animales')){db.close();no();return}
+      var q=db.transaction('animales').objectStore('animales').getAll();
+      q.onerror=function(){db.close();no()};
+      q.onsuccess=function(){
+        db.close();
+        var v=q.result.filter(function(a){return !a.baja&&['vaca','lechera','hembra'].indexOf(a.tipo)>=0&&a.etapa!=='mauta'&&a.etapa!=='novilla'&&a.numero});
+        if(!v.length){no();return}
+        v.forEach(function(a){
+          var n=limpio(a.numero);
+          if(!datos.vacas[n])datos.vacas[n]={nombre:a.nombre||'',color:'',senas:a.notas||''};
+          try{if(a.foto&&!foto(n))localStorage.setItem(FOTO+n,a.foto)}catch(e){}
+        });
+        agregar(v.map(function(a){return limpio(a.numero)}));
+        $('msgLista').textContent+=' Quita las que no sean del potrero de atrás desde su ficha.';
+      };
+    };
+  };
+
   function porNumero(){
     var v=$('num').value.trim().toLowerCase();if(!v)return;
     var n=dia($('fecha').value).esperadas.filter(function(x){return x.toLowerCase()===v})[0];
     $('msg').textContent=n?'Marcada la '+n+'.':'La '+v+' no está en la lista.';
     if(n){marcar(n,true);$('num').value=''}$('num').focus();
   }
-  $('marcar').onclick=porNumero;
-  $('num').onkeydown=function(e){if(e.key==='Enter')porNumero()};
-  $('fecha').value=hoy();$('fecha').max=hoy();
-  $('fecha').onchange=function(){if(!this.value||this.value>hoy())this.value=hoy();pintar()};
-  $('guardarLista').onclick=function(){
-    datos.grupo=separar($('lista').value);guardar();$('lista').value=datos.grupo.join(' ');
-    $('msgLista').textContent='Lista guardada: '+datos.grupo.length+' vacas.';pintar();
+  $('marcar').onclick=porNumero;$('num').onkeydown=function(e){if(e.key==='Enter')porNumero()};
+  $('buscar').oninput=pintarFichas;
+  $('anoto').onchange=function(){
+    var v=this.value.trim();datos.quien=v;
+    if(datos.dias[$('fecha').value]){datos.dias[$('fecha').value].anoto=v;pintarHistorial()}
+    guardar();
   };
-  /* Solo lee la app: nunca cambia sus datos. */
-  $('traer').onclick=function(){
-    var m=$('msgLista');function no(){m.textContent='No encontré vacas en la app en este teléfono. Escribe los números a mano.'}
-    var r=indexedDB.open('control-del-hato');
-    r.onupgradeneeded=function(){r.transaction.abort()};
-    r.onerror=no;
-    r.onsuccess=function(){
-      var db=r.result;db.onversionchange=function(){db.close()};
-      if(!db.objectStoreNames.contains('animales')){db.close();no();return}
-      var q=db.transaction('animales').objectStore('animales').getAll();
-      q.onerror=function(){db.close();no()};
-      q.onsuccess=function(){
-        db.close();
-        var nums=q.result.filter(function(a){return !a.baja&&['vaca','lechera','hembra'].indexOf(a.tipo)>=0&&a.etapa!=='mauta'&&a.etapa!=='novilla'&&a.numero}).map(function(a){return String(a.numero).trim().replace(/\s+/g,'-')});
-        if(!nums.length){no();return}
-        $('lista').value=separar($('lista').value+' '+nums.join(' ')).join(' ');
-        m.textContent='Traje las vacas de la app. Borra las que no son del potrero de atrás y toca Guardar lista.';
-      };
-    };
+  $('litros').onchange=function(){
+    var t=this.value.trim().replace(',','.'),n=Number(t);
+    if(t&&!(n>=0&&isFinite(n))){$('msgDia').textContent='Escribe los litros en números, por ejemplo 245,5.';return}
+    cambiar(function(d){if(t)d.litros=n;else delete d.litros});
+    $('msgDia').textContent=t?'Litros guardados.':'';pintarHistorial();
   };
   $('compartir').onclick=function(){
     var f=$('fecha').value,d=dia(f),m=faltan(d);
-    var t='Ordeño '+bonita(f)+': llegaron '+d.llegaron.length+' de '+d.esperadas.length+(m.length?'. Faltan: '+m.join(', '):'. Completas');
+    var t='Ordeño '+bonita(f)+': llegaron '+d.llegaron.length+' de '+d.esperadas.length+'.';
+    if(m.length)t+=' Faltan: '+m.map(function(n){var x=motivoTxt(d.notas[n]);return n+(x?' ('+x+')':'')}).join(', ')+'.';
+    if(d.litros!=null)t+=' Leche: '+lts(d.litros)+'.';
+    if(d.anoto)t+=' Anotó '+d.anoto+'.';
     if(navigator.share)navigator.share({text:t}).catch(function(){});
     else location.href='https://wa.me/?text='+encodeURIComponent(t);
   };
+  $('fecha').value=hoy();$('fecha').max=hoy();
+  $('fecha').onchange=function(){if(!this.value||this.value>hoy())this.value=hoy();cargarDia()};
   $('exportar').onclick=function(){
-    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(datos)],{type:'application/json'}));
+    var fotos={};datos.grupo.concat(Object.keys(datos.vacas)).forEach(function(n){if(foto(n))fotos[n]=foto(n)});
+    var a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({grupo:datos.grupo,dias:datos.dias,vacas:datos.vacas,quien:datos.quien,fotos:fotos})],{type:'application/json'}));
     a.download='ordeno-'+hoy()+'.json';document.body.appendChild(a);a.click();a.remove();
   };
   $('importar').onclick=function(){$('archivo').click()};
@@ -150,13 +318,16 @@ summary{cursor:pointer;font-weight:700;min-height:40px}
     fr.onload=function(){
       try{
         var x=JSON.parse(fr.result);if(!Array.isArray(x.grupo)||!x.dias)throw 0;
-        Object.keys(x.dias).forEach(function(k){var v=x.dias[k];if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&v&&Array.isArray(v.esperadas)&&Array.isArray(v.llegaron))datos.dias[k]=v});
-        datos.grupo=separar(x.grupo.join(' '));guardar();$('lista').value=datos.grupo.join(' ');pintar();alert('Respaldo cargado.');
-      }catch(e){alert('Ese archivo no es un respaldo del ordeño.')}
+        Object.keys(x.dias).forEach(function(k){if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&x.dias[k])datos.dias[k]=x.dias[k]});
+        Object.keys(x.vacas||{}).forEach(function(n){datos.vacas[n]=x.vacas[n]});
+        Object.keys(x.fotos||{}).forEach(function(n){if(String(x.fotos[n]).indexOf('data:image/')===0)localStorage.setItem(FOTO+n,x.fotos[n])});
+        datos.grupo=unir(x.grupo.map(limpio));datos.quien=x.quien||datos.quien;
+        if(guardar()){cargarDia();alert('Respaldo cargado.')}
+      }catch(e){alert('No se pudo cargar ese respaldo.')}
     };
     fr.readAsText(f);this.value='';
   };
-  $('lista').value=datos.grupo.join(' ');$('grupo').open=!datos.grupo.length;pintar();
+  $('varias').open=!datos.grupo.length;cargarDia();
   if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(function(){});
 })();
 </script>
