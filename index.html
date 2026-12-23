@@ -55,6 +55,7 @@ dialog form{display:flex;flex-direction:column;gap:10px}
   <label>Litros sacados ese día (total)<input id="litros" inputmode="decimal" placeholder="Ejemplo: 245,5"></label>
   <p class="nota" id="msgDia" role="status"></p>
 </section>
+<section><button id="irCamara">Contar con cámara (prueba)</button><p class="nota" id="msgCamara"></p></section>
 <section id="secRepetidas" hidden><h2>Faltan seguido</h2><div id="repetidas"></div></section>
 <section id="secMarcar">
   <h2>Toca cada vaca que llegó</h2>
@@ -305,6 +306,8 @@ dialog form{display:flex;flex-direction:column;gap:10px}
     if(navigator.share)navigator.share({text:t}).catch(function(){});
     else location.href='https://wa.me/?text='+encodeURIComponent(t);
   };
+  $('irCamara').onclick=function(){location.href='camara.html'};
+  try{var cam=(JSON.parse(localStorage.getItem('ordeno-camara'))||{})[hoy()];if(cam!=null)$('msgCamara').textContent='La cámara contó '+cam+' hoy.'}catch(e){}
   $('fecha').value=hoy();$('fecha').max=hoy();
   $('fecha').onchange=function(){if(!this.value||this.value>hoy())this.value=hoy();cargarDia()};
   $('exportar').onclick=function(){
