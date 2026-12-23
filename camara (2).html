@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Contar con cámara (prueba)</title>
+<meta name="theme-color" content="#1b2433">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef3e1;color:#1c2a21;font:16px/1.4 system-ui,Roboto,Arial,sans-serif}
+header{background:#1b2433;color:#fff;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px;display:flex;justify-content:space-between;gap:10px}
+header a{color:#fff;font-weight:700}
+h1{font-size:1.1rem;margin:0}
+main{max-width:760px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.total{font-size:4rem;font-weight:800;line-height:1;text-align:center;font-variant-numeric:tabular-nums}
+canvas{width:100%;background:#000;border-radius:14px;min-height:180px}
+video{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+button,select{font:700 1rem system-ui,sans-serif;border:1px solid #cfdabd;background:#fff;color:#1c2a21;border-radius:12px;min-height:52px;padding:8px 12px;width:100%}
+button.p{background:#2f5d3f;border-color:#2f5d3f;color:#fff}
+button:disabled{opacity:.5}
+.fila{display:flex;gap:8px}
+p{margin:0}
+header{background:linear-gradient(135deg,#1b2433,#2c3e5c);border-radius:0 0 26px 26px;padding-bottom:18px}
+body{background:#eef3e1}
+.total{background:linear-gradient(135deg,#2f5d3f,#4b8a58);color:#fff;border-radius:22px;padding:16px}
+button,select{border-radius:14px}
+</style>
+</head>
+<body>
+<header><h1>Contar con cámara (prueba)</h1><a href="index.html">Volver</a></header>
+<main>
+  <div class="total" id="total">0</div>
+  <p id="estado" role="status">Preparando el reconocedor… La primera vez necesita internet.</p>
+  <canvas id="lienzo" width="640" height="360"></canvas>
+  <select id="sentido" aria-label="Sentido de entrada">
+    <option value="1">Las vacas entran de izquierda a derecha →</option>
+    <option value="-1">Las vacas entran de derecha a izquierda ←</option>
+  </select>
+  <div class="fila"><button class="p" id="vivo" disabled>Contar en vivo</button><button id="video" disabled>Probar con un video</button></div>
+  <input type="file" id="archivo" accept="video/*" hidden>
+  <div class="fila"><button id="parar">Detener</button><button id="cero">Poner en cero</button></div>
+  <button id="guardar">Guardar como conteo de hoy</button>
+  <p>Deja el celular quieto, con la línea amarilla en medio del paso. No apagues la pantalla ni salgas de esta página mientras cuenta.</p>
+  <video id="v" playsinline muted></video>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js" crossorigin="anonymous"></script>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)},v=$('v'),c=$('lienzo'),x=c.getContext('2d');
+  var modelo=null,activo=0,stream=null,url='',pistas=[],total=0,bloqueo=null,maxVistas=0,der=0,izq=0;
+  function decir(t){$('estado').textContent=t}
+  function ver(){$('total').textContent=Math.max(0,total)}
+  /* Sigue cada vaca entre imágenes y suma cuando su centro pasa de un lado al otro de la línea. */
+  function seguir(cajas,ahora){
+    var libres=pistas.filter(function(p){return ahora-p.visto<1.5});
+    var usadas=[],pares=[];
+    cajas.forEach(function(b,i){libres.forEach(function(p){var d=Math.hypot(b.x-p.x,b.y-p.y);if(d<0.25)pares.push([d,i,p])})});
+    pares.sort(function(a,b){return a[0]-b[0]});
+    var hechas={};
+    pares.forEach(function(q){if(!hechas[q[1]]&&usadas.indexOf(q[2])<0){hechas[q[1]]=q[2];usadas.push(q[2])}});
+    cajas.forEach(function(b,i){
+      var p=hechas[i];if(!p){p={lado:0};libres.push(p)}
+      p.x=b.x;p.y=b.y;p.visto=ahora;
+      var lado=b.x<0.47?-1:b.x>0.53?1:0;
+      if(lado){if(p.lado&&lado!==p.lado){if(lado>0)der++;else izq++;total+=lado===Number($('sentido').value)?1:-1;ver()}p.lado=lado}
+    });
+    pistas=libres;
+  }
+  function cuadro(turno){
+    if(turno!==activo)return;
+    if(!v.videoWidth||v.readyState<2){setTimeout(function(){cuadro(turno)},100);return}
+    var w=640,h=Math.round(640*v.videoHeight/v.videoWidth);if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+    var t=url?v.currentTime:performance.now()/1000;
+    x.drawImage(v,0,0,w,h);
+    modelo.detect(c,20,0.3).then(function(r){
+      if(turno!==activo)return;
+      var vacas=r.filter(function(o){return o.class==='cow'||o.class==='horse'||o.class==='sheep'});
+      maxVistas=Math.max(maxVistas,vacas.length);
+      if(!url)decir('Contando… ahora ve '+vacas.length+' en pantalla.');
+      x.lineWidth=3;x.strokeStyle='#fff';vacas.forEach(function(o){x.strokeRect.apply(x,o.bbox)});
+      x.fillStyle='#f1c232';x.fillRect(w/2-2,0,4,h);
+      seguir(vacas.map(function(o){return {x:(o.bbox[0]+o.bbox[2]/2)/w,y:(o.bbox[1]+o.bbox[3]/2)/h}}),t);
+      if(!url){requestAnimationFrame(function(){cuadro(turno)});return}
+      /* Video: avanza de a 0,2 segundos para no saltarse vacas en celulares lentos. */
+      var sig=v.currentTime+0.2;
+      if(!(sig<v.duration)){detener();decir(informe());return}
+      decir('Revisando el video… '+Math.round(sig/v.duration*100)+'%');
+      v.onseeked=function(){v.onseeked=null;cuadro(turno)};v.currentTime=sig;
+    }).catch(function(){detener();decir('El reconocedor falló en este celular.')});
+  }
+  function informe(){
+    if(!maxVistas)return 'No reconoció ninguna vaca en el video. Prueba con las vacas de lado, más cerca y con más luz.';
+    if(!der&&!izq)return 'Vio hasta '+maxVistas+' a la vez, pero ninguna cruzó la línea amarilla del medio.';
+    if(total<0)return 'Las vacas pasaron en sentido contrario al elegido. Cambia el sentido y repite el video.';
+    return 'Terminó. Contó '+total+'. Cruzaron '+der+' hacia la derecha y '+izq+' hacia la izquierda.';
+  }
+  function nuevo(){total=0;der=0;izq=0;maxVistas=0;pistas=[];ver()}
+  function detener(){
+    activo++;v.onseeked=v.onloadeddata=null;v.pause();
+    if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}
+    v.srcObject=null;v.removeAttribute('src');if(url){URL.revokeObjectURL(url);url=''}
+    if(bloqueo){bloqueo.release();bloqueo=null}
+    pistas=[];
+  }
+  function empezar(){
+    var turno=activo;
+    if(navigator.wakeLock)navigator.wakeLock.request('screen').then(function(b){if(turno===activo)bloqueo=b;else b.release()},function(){});
+    v.play().then(function(){cuadro(turno)},function(){decir('No se pudo reproducir.')});
+  }
+  $('vivo').onclick=function(){
+    detener();var turno=activo;
+    navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false}).then(function(s){
+      if(turno!==activo){s.getTracks().forEach(function(t){t.stop()});return}
+      stream=s;v.srcObject=s;nuevo();decir('Contando en vivo…');empezar();
+    }).catch(function(){decir('No se pudo abrir la cámara. Revisa el permiso.')});
+  };
+  $('video').onclick=function(){$('archivo').click()};
+  $('archivo').onchange=function(){
+    var f=this.files[0];this.value='';if(!f)return;
+    detener();url=URL.createObjectURL(f);nuevo();decir('Abriendo el video…');
+    var turno=activo;v.preload='auto';
+    v.onloadeddata=function(){v.onloadeddata=null;cuadro(turno)};
+    v.onerror=function(){if(url)decir('Este celular no pudo abrir ese video.')};
+    v.src=url;v.load();
+  };
+  $('parar').onclick=function(){detener();decir('Detenido.')};
+  $('cero').onclick=nuevo;
+  $('guardar').onclick=function(){
+    var d=new Date(),h=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    try{var g=JSON.parse(localStorage.getItem('ordeno-camara'))||{};g[h]=Math.max(0,total);localStorage.setItem('ordeno-camara',JSON.stringify(g));decir('Guardado: la cámara contó '+g[h]+' hoy.')}catch(e){decir('No se pudo guardar.')}
+  };
+  function falla(){decir('No se pudo cargar el reconocedor. Conéctate a internet y vuelve a abrir esta página.')}
+  if(window.cocoSsd)cocoSsd.load({base:'lite_mobilenet_v2'}).then(function(m){modelo=m;$('vivo').disabled=$('video').disabled=false;decir('Listo para contar.')},falla);else falla();
+  if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(function(){});
+})();
+</script>
+</body>
+</html>
