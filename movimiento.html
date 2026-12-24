@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Contar por movimiento (prueba)</title>
+<meta name="theme-color" content="#1b2433">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef3e1;color:#1c2a21;font:16px/1.4 system-ui,Roboto,Arial,sans-serif}
+header{background:#1b2433;color:#fff;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px;display:flex;justify-content:space-between;gap:10px}
+header a{color:#fff;font-weight:700}
+h1{font-size:1.1rem;margin:0}
+main{max-width:760px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.total{font-size:4rem;font-weight:800;line-height:1;text-align:center;font-variant-numeric:tabular-nums}
+canvas{width:100%;background:#000;border-radius:14px;min-height:180px}
+video{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+button,select{font:700 1rem system-ui,sans-serif;border:1px solid #cfdabd;background:#fff;color:#1c2a21;border-radius:12px;min-height:52px;padding:8px 12px;width:100%}
+button.p{background:#2f5d3f;border-color:#2f5d3f;color:#fff}
+button:disabled{opacity:.5}
+.fila{display:flex;gap:8px}
+p{margin:0}
+header{background:linear-gradient(135deg,#1b2433,#2c3e5c);border-radius:0 0 26px 26px;padding-bottom:18px}
+body{background:#eef3e1}
+.total{background:linear-gradient(135deg,#2f5d3f,#4b8a58);color:#fff;border-radius:22px;padding:16px}
+button,select{border-radius:14px}
+</style>
+</head>
+<body>
+<header><h1>Contar por movimiento (prueba)</h1><a href="index.html">Volver</a></header>
+<main>
+  <div class="total" id="total">0</div>
+  <p id="estado" role="status">Antes de empezar, la entrada debe estar vacía.</p>
+  <canvas id="lienzo" width="320" height="180"></canvas>
+  <select id="franja" aria-label="Cómo entran"><option value="h">Entran de frente o por arriba (franja acostada)</option><option value="v">Entran de lado (franja parada)</option></select>
+  <select id="sens" aria-label="Sensibilidad"><option value="0.25">Sensibilidad normal</option><option value="0.15">Más sensible (cuenta de menos)</option><option value="0.4">Menos sensible (cuenta de más)</option></select>
+  <div class="fila"><button class="p" id="vivo">Contar en vivo</button><button id="video">Probar con un video</button></div>
+  <input type="file" id="archivo" accept="video/*" hidden>
+  <div class="fila"><button id="parar">Detener</button><button id="cero">Poner en cero</button></div>
+  <p>Celular fijo, mirando hacia abajo. La franja se pone amarilla libre y roja cuando hay algo. El video debe empezar con la entrada vacía.</p>
+  <video id="v" playsinline muted style="position:absolute;width:1px;height:1px;opacity:0"></video>
+</main>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)},v=$('v'),c=$('lienzo'),x=c.getContext('2d',{willReadFrequently:true});
+  var turno=0,stream=null,url='',fondo=null,ocupado=false,desde=null,total=0,reloj=null,bloqueo=null;
+  function decir(t){$('estado').textContent=t}
+  function ver(){$('total').textContent=total}
+  function reiniciar(){fondo=null;ocupado=false;desde=null;total=0;ver()}
+  function mirar(){
+    if(!v.videoWidth||v.readyState<2||(url&&v.paused&&!v.ended))return;
+    var w=320,h=Math.round(320*v.videoHeight/v.videoWidth);if(c.width!==w||c.height!==h){c.width=w;c.height=h;fondo=null}
+    x.drawImage(v,0,0,w,h);
+    var acostada=$('franja').value==='h';
+    var r=acostada?[0,Math.round(h*0.44),w,Math.round(h*0.12)]:[Math.round(w*0.45),0,Math.round(w*0.1),h];
+    var d=x.getImageData(r[0],r[1],r[2],r[3]).data,n=d.length/4,g=new Float32Array(n),i;
+    for(i=0;i<n;i++)g[i]=0.3*d[i*4]+0.6*d[i*4+1]+0.1*d[i*4+2];
+    if(!fondo||fondo.length!==n){fondo=g;return}
+    var dif=0;for(i=0;i<n;i++)if(Math.abs(g[i]-fondo[i])>30)dif++;
+    var parte=dif/n,min=Number($('sens').value),ahora=url?v.currentTime:performance.now()/1000;
+    /* Cuenta una cuando la franja se llena y luego vuelve a quedar libre. */
+    var cambia=ocupado?parte<min*0.5:parte>min;
+    if(cambia){if(desde===null)desde=ahora;if(ahora-desde>=(ocupado?0.4:0.2)){ocupado=!ocupado;desde=null;if(!ocupado){total++;ver()}}}
+    else desde=null;
+    if(!ocupado&&parte<min*0.5)for(i=0;i<n;i++)fondo[i]=fondo[i]*0.95+g[i]*0.05;
+    x.lineWidth=3;x.strokeStyle=ocupado?'#e0392b':'#f1c232';x.strokeRect(r[0],r[1],r[2],r[3]);
+  }
+  function detener(){
+    turno++;clearInterval(reloj);v.onended=v.onerror=null;v.pause();
+    if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}
+    v.srcObject=null;v.removeAttribute('src');if(url){URL.revokeObjectURL(url);url=''}
+    if(bloqueo){bloqueo.release();bloqueo=null}
+  }
+  function empezar(texto){
+    var t=turno;
+    if(navigator.wakeLock)navigator.wakeLock.request('screen').then(function(b){if(t===turno)bloqueo=b;else b.release()},function(){});
+    v.play().then(function(){if(t===turno){decir(texto);reloj=setInterval(mirar,100)}},function(){decir('No se pudo reproducir ese video.')});
+  }
+  $('vivo').onclick=function(){
+    detener();var t=turno;
+    navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:640}},audio:false}).then(function(s){
+      if(t!==turno){s.getTracks().forEach(function(k){k.stop()});return}
+      stream=s;v.srcObject=s;reiniciar();empezar('Contando en vivo…');
+    }).catch(function(){decir('No se pudo abrir la cámara. Revisa el permiso.')});
+  };
+  $('video').onclick=function(){$('archivo').click()};
+  $('archivo').onchange=function(){
+    var f=this.files[0];this.value='';if(!f)return;
+    detener();reiniciar();url=URL.createObjectURL(f);v.src=url;
+    v.onerror=function(){decir('Este celular no pudo abrir ese video.')};
+    v.onended=function(){if(ocupado){total++;ver()}detener();decir('Terminó el video. Contó '+total+'.')};
+    empezar('Contando en el video…');
+  };
+  $('parar').onclick=function(){detener();decir('Detenido.')};
+  $('cero').onclick=reiniciar;
+  if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(function(){});
+})();
+</script>
+</body>
+</html>
